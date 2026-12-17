@@ -186,10 +186,13 @@ def test_file_not_found():
     assert "Warning!! File not found" in result.stdout
     assert "exit code: 1" in result.stdout.lower()
 
-def test_invalid_customer_name():
-    
+@pytest.mark.parametrize(
+    "customer",
+    ["223##", "Mona3", "Ali@Smith", "محمد-احمد", "علي٢", "محمدـعلي"],
+)
+def test_invalid_customer_name(customer):
     csv_file = write_csv("bad_name.csv", [
-        "11010,2026-03-02,ًً##,Scarf,3,100.0,paid",
+        f"11010,2026-03-02,{customer},Scarf,3,100.0,paid",
     ])
     result = run_module(csv_file)
     assert result.returncode == 1

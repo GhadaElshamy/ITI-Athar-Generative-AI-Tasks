@@ -4,10 +4,11 @@ import argparse
 import csv
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, DecimalException, InvalidOperation
 from pathlib import Path
 import re
 import sys
+import unicodedata
 
 INPUT_FILE_PATH = Path(__file__).with_name("orders.csv")
 VALID_STATUSES = {"paid", "unpaid", "refunded", "cancelled"}
@@ -23,7 +24,7 @@ class Order:
     date: str
     product: str
     quantity: int
-    unit_price: Decimal
+    line_total: Decimal
     status: str
 
 
@@ -32,6 +33,25 @@ class DailyTotals:
     orders: int = 0
     revenue: Decimal = field(default_factory=lambda: Decimal("0"))
     products: dict[str, int] = field(default_factory=dict)
+
+
+def _is_customer_letter(character: str) -> bool:
+    if "A" <= character <= "Z" or "a" <= character <= "z":
+        return True
+    return (
+        unicodedata.category(character).startswith("L")
+        and unicodedata.name(character, "").startswith("ARABIC LETTER")
+    )
+
+
+def _is_valid_customer_name(name: str) -> bool:
+    name = name.strip()
+    return bool(name) and any(
+        _is_customer_letter(character) for character in name
+    ) and all(
+        character == " " or _is_customer_letter(character)
+        for character in name
+    )
 
 
 def _validate_row(
@@ -45,6 +65,10 @@ def _validate_row(
     for column in ("date", "customer", "product", "qty", "unit_price", "status"):
         if not (row.get(column) or "").strip():
             return None, column
+
+    customer = (row["customer"] or "").strip()
+    if not _is_valid_customer_name(customer):
+        return None, "customer"
 
     date_text = (row["date"] or "").strip()
     if not ISO_DATE_PATTERN.fullmatch(date_text):
@@ -70,6 +94,10 @@ def _validate_row(
         return None, "unit_price"
     if not unit_price.is_finite() or unit_price <= 0:
         return None, "unit_price"
+    try:
+        line_total = quantity * unit_price
+    except DecimalException:
+        return None, "unit_price"
 
     status = (row["status"] or "").strip().lower()
     if status not in VALID_STATUSES:
@@ -80,7 +108,7 @@ def _validate_row(
             date=order_date.isoformat(),
             product=(row["product"] or "").strip(),
             quantity=quantity,
-            unit_price=unit_price,
+            line_total=line_total,
             status=status,
         ),
         None,
@@ -93,31 +121,47 @@ def calculate_daily_sales(file_path: str | Path = INPUT_FILE_PATH) -> int:
     warnings: list[str] = []
     row_count = 0
 
-    with Path(file_path).open(encoding="utf-8-sig", newline="") as csv_file:
-        for row in csv.DictReader(csv_file):
-            row_count += 1
-            order_id = (row.get("order_id") or "").strip() or "unknown"
-            if None in row:
-                warnings.append(f"Warning!! Invalid row for order {order_id}")
-                continue
+    try:
+        with Path(file_path).open(encoding="utf-8-sig", newline="") as csv_file:
+            for row in csv.DictReader(csv_file):
+                row_count += 1
+                order_id = (row.get("order_id") or "").strip() or "unknown"
+                if None in row:
+                    warnings.append(f"Warning!! Invalid row for order {order_id}")
+                    continue
 
-            order, invalid_column = _validate_row(row)
-            if invalid_column is not None:
-                warnings.append(
-                    f"Warning!! Invalid {invalid_column} for order {order_id}"
-                )
-                continue
-            if order is None:
-                continue
+                order, invalid_column = _validate_row(row)
+                if invalid_column is not None:
+                    warnings.append(
+                        f"Warning!! Invalid {invalid_column} for order {order_id}"
+                    )
+                    continue
+                if order is None:
+                    continue
 
-            totals = daily_totals.setdefault(order.date, DailyTotals())
-
-            if order.status == "paid":
-                totals.orders += 1
-                totals.revenue += order.quantity * order.unit_price
-                totals.products[order.product] = (
-                    totals.products.get(order.product, 0) + order.quantity
-                )
+                if order.status == "paid":
+                    totals = daily_totals.get(order.date)
+                    if totals is None:
+                        totals = DailyTotals()
+                    try:
+                        revenue = totals.revenue + order.line_total
+                    except DecimalException:
+                        warnings.append(
+                            f"Warning!! Invalid unit_price for order {order_id}"
+                        )
+                        continue
+                    totals.orders += 1
+                    totals.revenue = revenue
+                    daily_totals[order.date] = totals
+                    totals.products[order.product] = (
+                        totals.products.get(order.product, 0) + order.quantity
+                    )
+                else:
+                    daily_totals.setdefault(order.date, DailyTotals())
+    except FileNotFoundError:
+        print("Warning!! File not found")
+        print("exit code: 1")
+        return 1
 
     exit_code = 0
     if row_count == 0:

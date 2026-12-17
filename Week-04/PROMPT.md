@@ -36,3 +36,9 @@
     - Mode: Agent
     - Model: Github Copliot
     - Outcome: accepted
+
+5. Modify the daily_sales.py to include data validations for customer name
+    - Prompt: "add validation on customer to only accept arabic or english letters no special characters or numbers"
+    - Mode: Inline
+    - Model: Github Copliot
+    - Outcome: edited
