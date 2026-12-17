@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 # Update this path to point to your implementation script
-SCRIPT_PATH = Path(__file__).parent / "daily_sales.py"
+SCRIPT_PATH = Path(__file__).parent.parent / "daily_sales.py"
 TEST_DIR = Path(__file__).parent / "test_data"
 TEST_DIR.mkdir(parents=True, exist_ok=True)
 
