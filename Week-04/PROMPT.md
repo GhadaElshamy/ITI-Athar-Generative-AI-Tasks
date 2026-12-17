@@ -24,3 +24,15 @@
     - Mode: Plan
     - Model: Github Copliot
     - Outcome: accepted
+
+3. Ask for code explinanation
+    - Prompt: "explain totals = daily_totals.setdefault(order_date, DailyTotals())"
+    - Mode: Ask
+    - Model: Github Copliot
+    - Outcome: accepted
+
+3. Modify the daily_sales.py to include data validations
+    - Prompt: "lets add validation rules for the orders and adjust the output format"
+    - Mode: Agent
+    - Model: Github Copliot
+    - Outcome: 
