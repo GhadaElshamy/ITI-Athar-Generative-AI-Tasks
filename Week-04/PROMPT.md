@@ -31,7 +31,7 @@
     - Model: Github Copliot
     - Outcome: accepted
 
-3. Modify the daily_sales.py to include data validations
+4. Modify the daily_sales.py to include data validations
     - Prompt: "lets add validation rules for the orders and adjust the output format"
     - Mode: Agent
     - Model: Github Copliot

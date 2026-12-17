@@ -174,7 +174,7 @@ def test_unit_price_decimal_overflow():
         "11010,2026-03-02,Ali,Scarf,1,1e999999999,paid",
     ])
     result = run_module(csv_file)
-    assert result.returncode == 0
+    assert result.returncode == 1
     assert "Warning!! Invalid unit_price for order 11010" in result.stdout
     assert "exit code: 1" in result.stdout.lower()
 
@@ -182,18 +182,18 @@ def test_file_not_found():
     
     csv_file = "test_orders.csv"
     result = run_module(csv_file)
-    assert result.returncode == 0
+    assert result.returncode == 1
     assert "Warning!! File not found" in result.stdout
     assert "exit code: 1" in result.stdout.lower()
 
-def test_arabic_qty():
+def test_invalid_customer_name():
     
-    csv_file = write_csv("arabic_qty.csv", [
-        "11010,2026-03-02,Ali,Scarf,٤,100.0,paid",
+    csv_file = write_csv("bad_name.csv", [
+        "11010,2026-03-02,ًً##,Scarf,3,100.0,paid",
     ])
     result = run_module(csv_file)
-    assert result.returncode == 0
-    assert "Warning!! Invalid qty for order 11010" in result.stdout
+    assert result.returncode == 1
+    assert "Warning!! Invalid customer for order 11010" in result.stdout
     assert "exit code: 1" in result.stdout.lower()
 # ---------------------------------------------------------------------------
 # Edge Cases E1 – E5
