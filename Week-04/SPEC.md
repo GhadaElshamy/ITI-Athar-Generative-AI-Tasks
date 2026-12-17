@@ -91,7 +91,7 @@ C5. Input:
       <11010, 2026-03-02, Ali, Socks, 2.9, 50.0, paid>
       <11011, 2026-03-02, Mona, Gloves, 2, 70.0, paid>
     -> Output: 
-        <Warning!! Invalid quantity for order 11010> (R5)
+        <Warning!! Invalid qty for order 11010> (R5)
         <date: 2026-03-02, orders: 1, revenue: 140.00 EGP, best_seller: Gloves>
         <exit code: 1>
 
@@ -121,7 +121,7 @@ C8. Input:
 C9. Input:
       <11010, 2026-02-01, Ali, Bag, 2, abc, paid>
     -> Output: 
-        <Warning!! Invalid unite_price for order 11010> (R5)
+        <Warning!! Invalid unit_price for order 11010> (R5)
         <exit code: 1>
 
 C10. Input

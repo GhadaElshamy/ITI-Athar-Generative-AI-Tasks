@@ -1,0 +1,4 @@
+order_id,date,customer,product,qty,unit_price,status
+11011,2026-03-05,Ali,Socks,2,50.0,PAID
+11010,2026-03-02,Mona,Gloves,1,70.0,paid
+11012,2026-03-05,Mai,Scarf,1,100.0,paid
