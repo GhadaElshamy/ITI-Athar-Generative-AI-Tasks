@@ -158,7 +158,43 @@ def test_c10_best_seller_aggregates_quantity_across_orders():
     assert "date: 2026-03-02, orders: 3, revenue: 240.00 EGP, best_seller: Socks" in result.stdout
     assert "exit code: 0" in result.stdout.lower()
 
+def test_revenue_rounded_to_two_decimals():
+    
+    csv_file = write_csv("rev_round.csv", [
+        "11010,2026-02-01,Ali,T-shirt,1,210.335,paid",
+    ])
+    result = run_module(csv_file)
+    assert result.returncode == 0
+    assert "date: 2026-02-01, orders: 1, revenue: 210.34 EGP, best_seller: T-shirt" in result.stdout
+    assert "exit code: 0" in result.stdout.lower()
 
+def test_unit_price_decimal_overflow():
+    
+    csv_file = write_csv("dec_overflow.csv", [
+        "11010,2026-03-02,Ali,Scarf,1,1e999999999,paid",
+    ])
+    result = run_module(csv_file)
+    assert result.returncode == 0
+    assert "Warning!! Invalid unit_price for order 11010" in result.stdout
+    assert "exit code: 1" in result.stdout.lower()
+
+def test_file_not_found():
+    
+    csv_file = "test_orders.csv"
+    result = run_module(csv_file)
+    assert result.returncode == 0
+    assert "Warning!! File not found" in result.stdout
+    assert "exit code: 1" in result.stdout.lower()
+
+def test_arabic_qty():
+    
+    csv_file = write_csv("arabic_qty.csv", [
+        "11010,2026-03-02,Ali,Scarf,٤,100.0,paid",
+    ])
+    result = run_module(csv_file)
+    assert result.returncode == 0
+    assert "Warning!! Invalid qty for order 11010" in result.stdout
+    assert "exit code: 1" in result.stdout.lower()
 # ---------------------------------------------------------------------------
 # Edge Cases E1 – E5
 # ---------------------------------------------------------------------------
