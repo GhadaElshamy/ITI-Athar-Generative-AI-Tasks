@@ -2,4 +2,6 @@
 .venv
 .venv3
 .venv4
+.venv6
+.docx
 __pycache__
