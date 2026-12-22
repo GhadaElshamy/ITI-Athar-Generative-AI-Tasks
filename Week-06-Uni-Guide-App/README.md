@@ -2,8 +2,8 @@
 
 Streamlit app where **Emma**, an academic advisor at Northstar University, answers questions from an
 uploaded university document (RAG) and calculates GPA (tool). The agent loop, chunking, embeddings
-storage and retrieval are all implemented by hand – no LangChain/LlamaIndex/etc. HTTP is used only to
-reach the model and embedding endpoints.
+storage and retrieval are all implemented by hand – no LangChain/LlamaIndex/etc. The official `openai` Python SDK is used only as the client
+for the model and embedding endpoints.
 
 ## Setup
 ```bash
@@ -14,11 +14,11 @@ streamlit run app.py
 ```
 
 ### Choosing a model provider
-Any OpenAI-compatible server that supports **tool calling** and **/embeddings** works.
+The app uses the OpenAI SDK. `LLM_BASE_URL` is optional: leave it empty for OpenAI, or point it at any
+OpenAI-compatible server (e.g. Ollama) that supports **tool calling** and **embeddings**.
 
 **Hosted (OpenAI, gpt-6-luna)**
 ```
-LLM_BASE_URL=https://api.openai.com/v1
 LLM_API_KEY=sk-...
 LLM_MODEL=gpt-6-luna
 LLM_REASONING_EFFORT=none          # needed for tool calling on Chat Completions
@@ -50,7 +50,8 @@ EMBEDDING_MODEL=nomic-embed-text
 | `tools.py` | Tool JSON schemas, `calculate_gpa`, `search_university_docs`, safe dispatcher |
 | `rag/document_loader.py` | DOCX/TXT/PDF → text blocks with section headings (tables kept) |
 | `rag/chunking.py` | Section-aware chunking (~900 chars, line overlap) + metadata |
-| `rag/embeddings.py` | HTTP call to `/embeddings`, L2-normalised vectors |
+| `clients.py` | Builds the OpenAI SDK clients, readable error messages |
+| `rag/embeddings.py` | SDK embeddings call, L2-normalised vectors |
 | `rag/retrieval.py` | NumPy vector store (saved to `data/index.*`), cosine-similarity search |
 
 ### How the agent picks and runs tools
@@ -65,6 +66,7 @@ at question time embed the query → dot-product with all (normalised) vectors =
 go back to the model as the tool result, with source + section so it can cite them.
 
 ## Tests
+`python -m tests.test_sdk` – the real SDK against a mocked HTTP layer (errors, parameter fallbacks).
 `python -m tests.test_offline` – runs GPA, chunking, retrieval and the agent loop with fake embeddings/LLM (no API key needed).
 
 ## Security

@@ -4,7 +4,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+# Optional: leave empty to use OpenAI directly; set it for Ollama or another OpenAI-compatible server.
+LLM_BASE_URL = os.getenv("LLM_BASE_URL", "").strip().rstrip("/")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
 LLM_MODEL = os.getenv("LLM_MODEL", "gpt-6-luna")
 # gpt-6-* reasoning models only allow function calling on Chat Completions with reasoning_effort="none".
@@ -14,7 +15,7 @@ LLM_REASONING_EFFORT = os.getenv("LLM_REASONING_EFFORT", "")
 LLM_MAX_TOKENS_PARAM = os.getenv("LLM_MAX_TOKENS_PARAM", "max_completion_tokens")
 
 # Embeddings default to the same provider as the chat model unless overridden.
-EMBEDDING_BASE_URL = os.getenv("EMBEDDING_BASE_URL", LLM_BASE_URL).rstrip("/")
+EMBEDDING_BASE_URL = os.getenv("EMBEDDING_BASE_URL", LLM_BASE_URL).strip().rstrip("/")
 EMBEDDING_API_KEY = os.getenv("EMBEDDING_API_KEY", LLM_API_KEY)
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
 

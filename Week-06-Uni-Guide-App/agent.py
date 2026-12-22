@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import json
 
-import requests
+import openai
 
+import clients
 import config
 from tools import TOOL_DEFINITIONS, Toolbox
 
@@ -24,41 +25,38 @@ class LLMError(RuntimeError):
 
 
 def call_llm(messages: list[dict], temperature: float, max_tokens: int, tools: list[dict] | None) -> dict:
-    """One plain-HTTP request to an OpenAI-compatible /chat/completions endpoint."""
-    headers = {"Content-Type": "application/json"}
-    if config.LLM_API_KEY:
-        headers["Authorization"] = f"Bearer {config.LLM_API_KEY}"
-    payload = {
-        "model": config.LLM_MODEL,
-        "messages": messages,
-        "temperature": temperature,
-        config.LLM_MAX_TOKENS_PARAM: max_tokens,
-    }
-    if config.LLM_REASONING_EFFORT:
-        payload["reasoning_effort"] = config.LLM_REASONING_EFFORT
-    if tools:
-        payload["tools"] = tools
-        payload["tool_choice"] = "auto"
+    """One chat-completions request through the OpenAI SDK. Returns the assistant message as a dict."""
     try:
-        url = f"{config.LLM_BASE_URL}/chat/completions"
-        resp = requests.post(url, headers=headers, json=payload, timeout=120)
-        # Some reasoning models reject a custom temperature: retry once without it.
-        if resp.status_code == 400 and "temperature" in resp.text.lower():
-            payload.pop("temperature", None)
-            resp = requests.post(url, headers=headers, json=payload, timeout=120)
-        # Token-limit parameter name differs between models: swap it and retry once.
-        if resp.status_code == 400 and "max_tokens" in resp.text and "max_completion_tokens" in resp.text:
-            payload["max_completion_tokens"] = payload.pop("max_tokens", max_tokens)
-            resp = requests.post(url, headers=headers, json=payload, timeout=120)
-        elif resp.status_code == 400 and "max_completion_tokens" in resp.text:
-            payload["max_tokens"] = payload.pop("max_completion_tokens", max_tokens)
-            resp = requests.post(url, headers=headers, json=payload, timeout=120)
-        resp.raise_for_status()
-        return resp.json()["choices"][0]["message"]
-    except requests.HTTPError as e:
-        raise LLMError(f"Model request failed ({e.response.status_code}): {e.response.text[:300]}") from e
-    except (requests.RequestException, KeyError, IndexError, ValueError) as e:
-        raise LLMError(f"Model request failed: {e}") from e
+        client = clients.llm_client()
+    except clients.ConfigError as e:
+        raise LLMError(str(e)) from e
+
+    kwargs: dict = {"model": config.LLM_MODEL, "messages": messages, "temperature": temperature}
+    extra: dict = {config.LLM_MAX_TOKENS_PARAM: max_tokens}  # passed raw so any SDK version works
+    if config.LLM_REASONING_EFFORT:
+        extra["reasoning_effort"] = config.LLM_REASONING_EFFORT
+    if tools:
+        kwargs["tools"] = tools
+        kwargs["tool_choice"] = "auto"
+
+    for _ in range(3):
+        try:
+            resp = client.chat.completions.create(**kwargs, extra_body=extra)
+            return resp.choices[0].message.model_dump(exclude_none=True)
+        except openai.BadRequestError as e:
+            text = str(e).lower()
+            # Models disagree about parameters: adapt once and retry.
+            if "temperature" in text and "temperature" in kwargs:
+                kwargs.pop("temperature")
+            elif "max_tokens" in extra and "max_completion_tokens" in text:
+                extra["max_completion_tokens"] = extra.pop("max_tokens")
+            elif "max_completion_tokens" in extra and "max_completion_tokens" in text:
+                extra["max_tokens"] = extra.pop("max_completion_tokens")
+            else:
+                raise LLMError(f"Model request failed {clients.describe_error(e)}") from e
+        except openai.OpenAIError as e:
+            raise LLMError(f"Model request failed {clients.describe_error(e)}") from e
+    raise LLMError("Model request failed: the API kept rejecting the request parameters.")
 
 
 def new_conversation(system_prompt: str) -> list[dict]:
